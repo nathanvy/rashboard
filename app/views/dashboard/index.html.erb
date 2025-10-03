@@ -1,6 +1,20 @@
 <div class="dashboard">
   <h1>Zalgo Performance</h1>
 
+  <% if @matching_issues.any? %>
+    <details class="matching-warning" open>
+      <summary>Incomplete results · <%= pluralize(@matching_issues.size, "transaction") %> excluded from realized P&amp;L</summary>
+      <ul>
+        <% @matching_issues.each do |issue| %>
+          <li>
+            <%= link_to "Transaction ##{issue[:execution_id]}", "#transaction-#{issue[:execution_id]}" %>
+            <%= matching_issue_message(issue[:reason]) %>
+          </li>
+        <% end %>
+      </ul>
+    </details>
+  <% end %>
+
   <div class="charts-container">
     <div class="equity-curve chart-item">
       <canvas id="equityChart"></canvas>
@@ -145,7 +159,7 @@
       </thead>
       <tbody>
         <% @trades.each do |trade| %>
-        <tr>
+        <tr id="transaction-<%= trade.id %>">
           <% trade.attributes.values.each do |val| %>
           <td><%= val %></td>
           <% end %>
