@@ -30,11 +30,50 @@ h1 {
     margin-bottom: 20px;
 }
 
+.matching-warning {
+    margin-bottom: 1.5rem;
+    padding: 0.875rem 1rem;
+    border-left: 4px solid #bd790c;
+    background: #fff7e6;
+    color: #58370b;
+    line-height: 1.5;
+}
+
+.matching-warning summary {
+    cursor: pointer;
+    font-weight: bold;
+}
+
+.matching-warning ul {
+    margin: 0.5rem 0 0;
+    padding-left: 1.25rem;
+    max-height: 24rem;
+    overflow-y: auto;
+}
+
+.matching-warning a {
+    color: inherit;
+    font-weight: bold;
+    margin-right: 0.25rem;
+}
+
+.table tbody tr:target {
+    background: #ffedb8;
+}
+
 .equity-curve img {
     display: block;
     max-width: 100%;
     height: auto;
     margin: 0 auto 30px;
+}
+
+.equity-empty {
+    display: grid;
+    place-items: center;
+    height: 100%;
+    margin: 0;
+    color: #555;
 }
 
 .table-container {
@@ -64,6 +103,10 @@ table th {
 
 .table tr:nth-child(even) {
     background-color: #f9f9f9;
+}
+
+.table time {
+    white-space: nowrap;
 }
 
 .charts-container {
