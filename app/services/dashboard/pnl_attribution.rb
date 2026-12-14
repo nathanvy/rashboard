@@ -1,22 +1,43 @@
 module Dashboard
   class PnlAttribution
-    def self.call(match)
-      qty = match[:qty]
-      # The matcher supplies prices in dollars per contract and IV in percentage points.
-      realized = (match[:close_price].to_f - match[:open_price].to_f) * qty.to_f
-      spot_change = match[:close_spot].to_f - match[:open_spot].to_f
-      iv_change = match[:close_iv].to_f - match[:open_iv].to_f
-      elapsed_days = (match[:close_dtg] - match[:open_dtg]) / 1.day.to_f
+    HALF = BigDecimal("0.5")
+    THETA_PRECISION = 36
 
-      delta = match[:open_delta].to_f * spot_change * CONTRACT_MULTIPLIER * qty
-      theta = match[:open_theta].to_f * elapsed_days * CONTRACT_MULTIPLIER * qty
-      vega = match[:open_vega].to_f * iv_change * CONTRACT_MULTIPLIER * qty
-      gamma = 0.5 * match[:open_gamma].to_f * spot_change**2 * CONTRACT_MULTIPLIER * qty
+    class << self
+      def call(match)
+        qty = match[:qty]
+        shares = qty * CONTRACT_MULTIPLIER if qty
+        # The matcher supplies prices in dollars per contract and IV in percentage points.
+        price_change = change(match[:open_price], match[:close_price])
+        spot_change = change(match[:open_spot], match[:close_spot])
+        iv_change = change(match[:open_iv], match[:close_iv])
 
-      {
-        dPnL: realized, deltaPL: delta, thetaPL: theta, vegaPL: vega, gammaPL: gamma,
-        residual: realized - (delta + theta + vega + gamma)
-      }
+        realized = price_change * qty if price_change && qty
+        delta = match[:open_delta] * spot_change * shares if match[:open_delta] && spot_change && shares
+        gamma = HALF * match[:open_gamma] * spot_change**2 * shares if match[:open_gamma] && spot_change && shares
+        theta = theta_pnl(match, shares)
+        vega = match[:open_vega] * iv_change * shares if match[:open_vega] && iv_change && shares
+        residual = realized - (delta + gamma + theta + vega) if realized && delta && gamma && theta && vega
+
+        {
+          dPnL: realized, deltaPL: delta, thetaPL: theta, vegaPL: vega, gammaPL: gamma,
+          residual: residual
+        }
+      end
+
+      private
+
+      def change(opening, closing)
+        closing - opening if opening && closing
+      end
+
+      def theta_pnl(match, shares)
+        return unless match[:open_theta] && match[:open_dtg] && match[:close_dtg] && shares
+
+        # Subtract exact timestamps before converting to decimal seconds. Time subtraction returns a Float.
+        seconds = BigDecimal(match[:close_dtg].to_r - match[:open_dtg].to_r, THETA_PRECISION)
+        (match[:open_theta] * seconds * shares).div(86_400, THETA_PRECISION)
+      end
     end
   end
 end

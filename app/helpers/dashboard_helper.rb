@@ -27,15 +27,29 @@ module DashboardHelper
     MATCHING_ISSUES.fetch(reason)
   end
 
+  def completed_trade_value(column, value)
+    return "Unavailable" if value.nil?
+
+    case column
+    when :close_dtg
+      time_tag(value.in_time_zone, format: "%Y-%m-%d %H:%M:%S")
+    when :open_price, :close_price, :dPnL, :deltaPL, :thetaPL, :vegaPL, :gammaPL, :residual
+      # Action View's number_with_precision first validates the value as a Float.
+      ActiveSupport::NumberHelper.number_to_rounded(value, precision: 2, round_mode: :half_up)
+    else
+      value
+    end
+  end
+
   def format_return_histogram(buckets)
     labels = buckets.map do |bucket|
       lower, upper = bucket.values_at(:lower, :upper)
       if lower.infinite?
-        format("≤ %.1f%%", upper)
+        "< #{upper.to_s("F")}%"
       elsif upper.infinite?
-        format("≥ %.1f%%", lower)
+        "≥ #{lower.to_s("F")}%"
       else
-        format("%.1f – %.1f%%", lower, upper)
+        "#{lower.to_s("F")}% ≤ return < #{upper.to_s("F")}%"
       end
     end
 

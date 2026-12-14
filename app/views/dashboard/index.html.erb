@@ -18,7 +18,7 @@
   <div class="charts-container">
     <div class="equity-curve chart-item">
       <% if @equity_series.empty? %>
-        <p class="equity-empty">No completed trades</p>
+        <p class="equity-empty"><%= @completed.empty? ? "No completed trades" : "No realized P&L available to plot" %></p>
       <% else %>
         <canvas id="equityChart" aria-label="Intraday realized P&L by Eastern date"></canvas>
       <% end %>
@@ -33,7 +33,7 @@
         <thead>
           <tr>
             <th>Class</th>
-            <th>Daily Return Range</th>
+            <th>Trade Return Range</th>
           </tr>
         </thead>
         <tbody>
@@ -62,14 +62,14 @@
         const day = new Intl.DateTimeFormat("en-US", { timeZone, month: "short", day: "numeric" });
         const time = new Intl.DateTimeFormat("en-US", { timeZone, timeStyle: "short" });
         const timestamp = new Intl.DateTimeFormat("en-US", { timeZone, dateStyle: "medium", timeStyle: "long" });
-        const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+        const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", signDisplay: "negative" });
 
         new Chart(canvas, {
             type: "line",
             data: {
                 datasets: sessions.map(({ date, points }) => ({
                     label: date,
-                    data: points.map(([x, pnl]) => ({ x, y: Number(pnl) })),
+                    data: points.map(([x, pnl]) => ({ x, y: Number(pnl), pnl })),
                     borderWidth: 2
                 }))
             },
@@ -97,7 +97,7 @@
                         intersect: false,
                         callbacks: {
                             title: items => timestamp.format(items[0].parsed.x),
-                            label: item => dollars.format(item.parsed.y)
+                            label: item => dollars.format(item.raw.pnl)
                         }
                     }
                 },
@@ -201,17 +201,7 @@
         <% @completed.each do |c| %>
         <tr>
           <% @completed_columns.each do |col| %>
-          <td>
-            <% value = c[col] %>
-            <% case col
-               when :expiry then concat l(value, format: :short)
-               when :close_dtg then concat time_tag(value.in_time_zone, format: "%Y-%m-%d %H:%M:%S")
-               when :open_price, :close_price, :dPnL, :deltaPL, :thetaPL, :vegaPL, :gammaPL, :residual
-               then concat number_with_precision(value, precision: 2)
-               else
-               concat value
-               end %>
-          </td>
+          <td><%= completed_trade_value(col, c[col]) %></td>
           <% end %>
         </tr>
         <% end %>
