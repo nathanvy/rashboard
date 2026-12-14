@@ -1,5 +1,6 @@
 class DashboardController < ApplicationController
   def index
+    Trade.verify_schema!
     result = Dashboard::TradeMatcher.call(Trade.all.to_a)
     @trades = result[:executions]
     @matching_issues = result[:issues]
@@ -15,5 +16,7 @@ class DashboardController < ApplicationController
 
     @completed_column_labels = DashboardHelper::COMPLETED_COLUMN_LABELS
     @completed_columns = @completed_column_labels.keys
+  rescue Trade::IncompatibleSchema => error
+    render plain: error.message, status: :service_unavailable
   end
 end

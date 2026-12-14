@@ -8,8 +8,11 @@ require "active_job/railtie"        # background jobs
 require "action_controller/railtie" # controllers, routing
 require "action_mailer/railtie"     # mailers
 require "action_view/railtie"       # view rendering
-require "action_cable/engine"       # Turbo::StreamsChannel
 require "rails/test_unit/railtie"
+require_relative "database_url"
+
+# Validate before Active Record or Rake can parse a URL into a connection.
+Rashboard::DatabaseUrl.validate!
 
 # Require the gems listed in Gemfile, including any gems
 # you've limited to :test, :development, or :production.
@@ -19,7 +22,17 @@ module Rashboard
   class Application < Rails::Application
     # Initialize configuration defaults for originally generated Rails version.
     config.load_defaults 8.0
-    config.action_cable.mount_path = nil
+
+    # Use the tracked, environment-only configuration even in checkouts that
+    # still have an old, ignored config/database.yml.
+    config.paths["config/database"] = "config/database.yml.example"
+    config.active_record.maintain_test_schema = false
+    config.active_record.dump_schema_after_migration = false
+
+    # Asset compilation and listing Rake tasks do not need a database.
+    ActiveSupport.on_load(:active_record) do
+      raise "Set DATABASE_URL to the read-only PostgreSQL source." if ENV["DATABASE_URL"].blank?
+    end
 
     # Please, add to the `ignore` list any other `lib` subdirectories that do
     # not contain `.rb` files, or that should not be reloaded or eager loaded.

@@ -3,7 +3,7 @@
 
 # This Dockerfile is designed for production, not development. Use with Kamal or build'n'run by hand:
 # docker build -t rashboard .
-# docker run -d -p 80:80 -e RAILS_MASTER_KEY=<value from config/master.key> --name rashboard rashboard
+# See README.md for the read-only PostgreSQL connection and runtime settings.
 
 # For a containerized dev environment, see Dev Containers: https://guides.rubyonrails.org/getting_started_with_devcontainer.html
 
@@ -61,10 +61,10 @@ COPY --from=build /rails /rails
 # Run and own only the runtime files as a non-root user for security
 RUN groupadd --system --gid 1000 rails && \
     useradd rails --uid 1000 --gid 1000 --create-home --shell /bin/bash && \
-    chown -R rails:rails db log storage tmp
+    chown -R rails:rails log storage tmp
 USER 1000:1000
 
-# Entrypoint prepares the database.
+# PostgreSQL is managed externally. The entrypoint only sets up the process.
 ENTRYPOINT ["/rails/bin/docker-entrypoint"]
 
 # rest of this file is as-generated from rails, but
