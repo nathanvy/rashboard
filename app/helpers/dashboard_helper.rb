@@ -1,7 +1,7 @@
 module DashboardHelper
   MATCHING_ISSUES = {
     invalid_side: "Missing or unrecognized side. Expected Buy or Sell.",
-    invalid_effect: "Missing or unrecognized effect. Expected Open, ToOpen, Close or ToClose.",
+    invalid_effect: "Missing or unrecognized effect. Expected Open, To Open, ToOpen, Close, To Close or ToClose.",
     invalid_quantity: "Quantity must be a positive contract count.",
     short_entry: "Sell to open is unsupported for a long-only strategy.",
     short_close: "Buy to close is unsupported for a long-only strategy.",

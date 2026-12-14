@@ -9,8 +9,10 @@ module Dashboard
         matches = []
         issues = []
 
-        executions.each do |execution|
-          action = classify(execution)
+        ordered = executions.map { |execution| [ execution, classify(execution) ] }
+        ordered.sort_by! { |execution, action| execution_order(execution, action) }
+
+        ordered.each do |execution, action|
           case action
           when :open
             (opens[contract_key(execution)] ||= []) << execution
@@ -26,10 +28,25 @@ module Dashboard
           end
         end
 
-        { matches: matches, issues: issues }
+        { executions: ordered.map(&:first), matches: matches, issues: issues }
       end
 
       private
+
+      def execution_order(execution, action)
+        time = execution.dtg
+        # Keep undated rows last, as in PostgreSQL's ascending timestamp order.
+        [ time.nil? ? 1 : 0, time, reference_order(execution.ref, action), execution.id ]
+      end
+
+      def reference_order(value, action)
+        reference = value.to_s.strip
+        return [ 1 ] if reference.empty?
+
+        # MOCK-2 precedes MOCK-10. Both legs can share a reference and timestamp.
+        prefix, number = reference.partition(/\d+\z/)
+        [ 0, prefix, number.to_i, reference, action == :open ? 0 : 1 ]
+      end
 
       def classify(execution)
         side = execution.side.to_s.strip.downcase
@@ -38,9 +55,9 @@ module Dashboard
         return :invalid_quantity unless execution.qty&.positive?
 
         case effect
-        when "open", "toopen"
+        when "open", "toopen", "to open"
           side == "buy" ? :open : :short_entry
-        when "close", "toclose"
+        when "close", "toclose", "to close"
           side == "sell" ? :close : :short_close
         else
           :invalid_effect

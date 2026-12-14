@@ -1,7 +1,7 @@
 class DashboardController < ApplicationController
   def index
-    @trades = Trade.order(:dtg).load
-    result = Dashboard::TradeMatcher.call(@trades)
+    result = Dashboard::TradeMatcher.call(Trade.all.to_a)
+    @trades = result[:executions]
     @matching_issues = result[:issues]
 
     completed = result[:matches].map do |match|

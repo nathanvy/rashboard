@@ -5,7 +5,7 @@ This is a Rails-based dashboard to display certain performance stats from my aut
 
 ## Design Goals
 1. Read-only architecture: Trade execution are separate functions, and as such Rashboard is intended to function as a standalone application rather than be integrated into an existing trading application.
-2. FIFO trade matching:  FIFO provides an understandable, intuitive way to associate repeated entries with exits.  For example, given two long contracts entered at $1.00 and then later at $1.50, closing one at $1.25 realizes a $25 gain under FIFO, a $25 loss under LIFO and no gain or loss under an average cost scheme.
+2. FIFO trade matching:  FIFO provides an understandable, intuitive way to associate repeated entries with exits.  In theory, equivalent market positions (e.g. two SPY calls purchased at different entry prices) are fungible but the accounting affects P&L.  For example, given two long contracts entered at $1.00 and then later at $1.50, closing one at $1.25 realizes a $25 gain under FIFO, a $25 loss under LIFO and no gain or loss under an average cost scheme.
 3. Make it easy to determine Realized P&L:  Ultimately, money in the bank account is what matters to the author.  Massive unrealized gains (or losses) look great (or horrid) on a chart but don't say anything about whether we're beating our benchmark on a risk-adjusted basis.
 4. Greeks decomposition.  American-style options are valued based on an optimal stopping problem, but the market price is the ultimate source of truth for retail traders.  The price is the price, and brokers quote values from partial differential equations called the Greeks that help traders intuit how the price of the option will evolve over time:  ZALGO implements its own options pricing engine, but Rashboard uses market-observed Greeks to inform the user why a particular contract gained or lost value over time, and to what that change in value was attributable (volatility crush, movement of the underlying, time decay, etc.).  This helps refine trading strategies.
 5. Calculation architecture:  Calculations live in distinct, testable Ruby objects, while Rails itself handles the fetching and presentation layer.
@@ -14,7 +14,7 @@ This is a Rails-based dashboard to display certain performance stats from my aut
 ## Known limitations/non-goals
 1. Matching requires equal quantities. ZALGO does not hold overnight and closes all positions before end of regular trading hours.  Partial fills and scaled exits are currently unsupported.
 2. Short positions are unsupported (i.e. "owing shares"/negative quantities), as ZALGO only trades long puts & calls.
-3. Only buys to open and sells to close with positive, equal quantities can match. The dashboard flags unsupported executions and unmatched closes by transaction ID. Tied timestamps still lack a deterministic ordering rule, this is a known bug.
+3. Only buys to open and sells to close with positive, equal quantities can match. The dashboard flags unsupported executions and unmatched closes by transaction ID.
 4. Commissions and exchange fees are excluded so that the codebase is not tightly coupled to a particular broker's fee schedule.
 5. The entire execution history is loaded and processed in memory on each request.  The current iteration of ZALGO only trades 20-30 twimes a day so it is unlikely to ever become a performance bottleneck, thus I have not engaged in premature optimization.
 
