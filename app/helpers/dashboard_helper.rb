@@ -1,5 +1,6 @@
 module DashboardHelper
   MATCHING_ISSUES = {
+    invalid_conid: "Missing or invalid contract ID. Expected a positive conid.",
     invalid_side: "Missing or unrecognized side. Expected Buy or Sell.",
     invalid_effect: "Missing or unrecognized effect. Expected Open, To Open, ToOpen, Close, To Close or ToClose.",
     invalid_quantity: "Quantity must be a positive contract count.",
@@ -8,31 +9,85 @@ module DashboardHelper
     unmatched_close: "No open buy matches this contract and quantity."
   }.freeze
 
-  COMPLETED_COLUMN_LABELS = {
+  TRANSACTION_COLUMN_LABELS = {
+    id: "Execution",
+    dtg: "Executed (ET)",
     symbol: "Symbol",
-    close_dtg: "Closed (ET)",
-    dPnL: "Total P&L",
-    strike: "Strike",
+    conid: "Contract ID",
+    side: "Side",
+    effect: "Effect",
     qty: "Qty",
-    open_price: "Entry Px",
-    close_price: "Exit Px",
-    deltaPL: "Δ P&L",
-    thetaPL: "Θ P&L",
-    vegaPL: "V P&L",
-    gammaPL: "Γ P&L",
-    residual: "Residual"
+    price: "Price ($/share)",
+    option_right: "Right",
+    strike: "Strike",
+    expiry: "Expiry",
+    trigger_event: "Trigger",
+    from_state: "From state",
+    to_state: "To state",
+    position_id: "Position ID",
+    order_id: "Order ID",
+    ref: "Reference",
+    spot: "Spot",
+    bid: "Bid ($/share)",
+    ask: "Ask ($/share)",
+    delta: "Delta",
+    gamma: "Gamma",
+    theta: "Theta",
+    vega: "Vega",
+    iv: "IV (fraction)"
+  }.freeze
+
+  COMPLETED_COLUMN_LABELS = {
+    open_id: "Entry",
+    close_id: "Exit",
+    dPnL: "Realized P&L ($)",
+    symbol: "Symbol",
+    conid: "Contract ID",
+    close_dtg: "Closed (ET)",
+    option_right: "Right",
+    strike: "Strike",
+    expiry: "Expiry",
+    qty: "Qty",
+    open_price: "Entry ($/contract)",
+    close_price: "Exit ($/contract)",
+    deltaPL: "Δ P&L ($)",
+    thetaPL: "Θ P&L ($)",
+    vegaPL: "V P&L ($)",
+    gammaPL: "Γ P&L ($)",
+    residual: "Residual ($)"
   }.freeze
 
   def matching_issue_message(reason)
     MATCHING_ISSUES.fetch(reason)
   end
 
+  def transaction_column_labels(execution)
+    TRANSACTION_COLUMN_LABELS.select do |column, _|
+      execution.has_attribute?(column) || (column == :ref && execution.has_attribute?("Ref"))
+    end
+  end
+
+  def transaction_value(column, execution)
+    value = column == :ref ? execution.ref : execution.read_attribute(column)
+    case column
+    when :id then "##{value}"
+    when :dtg then execution_time(value)
+    when :expiry then expiry_date(value)
+    else value.presence || "Unavailable"
+    end
+  end
+
   def completed_trade_value(column, value)
     return "Unavailable" if value.nil?
 
     case column
+    when :open_id, :close_id
+      label = COMPLETED_COLUMN_LABELS.fetch(column)
+      link_to "##{value}", "#transaction-#{value}", aria: { label: "#{label} ##{value}" }
     when :close_dtg
-      time_tag(value.in_time_zone, format: "%Y-%m-%d %H:%M:%S")
+      execution_time(value)
+    when :expiry
+      expiry_date(value)
     when :open_price, :close_price, :dPnL, :deltaPL, :thetaPL, :vegaPL, :gammaPL, :residual
       # Action View's number_with_precision first validates the value as a Float.
       ActiveSupport::NumberHelper.number_to_rounded(value, precision: 2, round_mode: :half_up)
@@ -54,5 +109,18 @@ module DashboardHelper
     end
 
     { labels: labels, counts: buckets.pluck(:count) }
+  end
+
+  private
+
+  def execution_time(value)
+    return "Unavailable" unless value
+
+    eastern = value.in_time_zone
+    tag.time(eastern.strftime("%Y-%m-%d %H:%M:%S.%6N"), datetime: eastern.iso8601(6))
+  end
+
+  def expiry_date(value)
+    value ? value.to_date.iso8601 : "Unavailable"
   end
 end

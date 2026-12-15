@@ -15,12 +15,24 @@
     </details>
   <% end %>
 
+  <% if @equity_series.any? %>
+    <p class="chart-navigation" hidden>
+      Select a close on the chart to see its completed trade.
+      <button type="button" aria-haspopup="dialog">Browse chart points</button>
+    </p>
+    <dialog id="trade-chooser" aria-labelledby="trade-chooser-title">
+      <h2 id="trade-chooser-title">Choose a completed trade</h2>
+      <ul></ul>
+      <form method="dialog"><button>Close</button></form>
+    </dialog>
+  <% end %>
+
   <div class="charts-container">
     <div class="equity-curve chart-item">
       <% if @equity_series.empty? %>
         <p class="equity-empty"><%= @completed.empty? ? "No completed trades" : "No realized P&L available to plot" %></p>
       <% else %>
-        <canvas id="equityChart" aria-label="Intraday realized P&L by Eastern date"></canvas>
+        <canvas id="equityChart" role="img" aria-label="Intraday realized P&L by Eastern date" tabindex="-1"></canvas>
       <% end %>
     </div>
 
@@ -57,28 +69,81 @@
         const canvas = document.getElementById("equityChart");
         if (!canvas) return;
 
-        const sessions = <%= raw @equity_series.to_json %>;
-        const timeZone = <%= raw Time.zone.tzinfo.identifier.to_json %>;
+        const sessions = <%= raw json_escape(@equity_series.to_json) %>;
+        const timeZone = <%= raw json_escape(Time.zone.tzinfo.identifier.to_json) %>;
         const day = new Intl.DateTimeFormat("en-US", { timeZone, month: "short", day: "numeric" });
         const time = new Intl.DateTimeFormat("en-US", { timeZone, timeStyle: "short" });
-        const timestamp = new Intl.DateTimeFormat("en-US", { timeZone, dateStyle: "medium", timeStyle: "long" });
         const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", signDisplay: "negative" });
+
+        const chooser = document.getElementById("trade-chooser");
+        const navigation = document.querySelector(".chart-navigation");
+        const rowId = point => `completed-${point.open_id}-${point.close_id}`;
+        // The server sends Eastern ISO timestamps. Keep all six fractional digits.
+        const closedAt = point => point.close_time.replace("T", " ").replace(/[+-]\d\d:\d\d$/, " ET");
+
+        function showTrade(point) {
+            const row = document.getElementById(rowId(point));
+            location.hash = row.id;
+            row.focus({ preventScroll: true });
+            row.scrollIntoView({ block: "center", inline: "start" });
+        }
+
+        function chooseTrade(points) {
+            const list = chooser.querySelector("ul");
+            list.replaceChildren();
+            for (const point of points) {
+                const item = document.createElement("li");
+                const link = document.createElement("a");
+                link.href = "#" + rowId(point);
+                link.textContent = `${point.symbol} (conid ${point.conid}) · ${closedAt(point)} · ` +
+                    `Entry #${point.open_id} → Exit #${point.close_id} · ${dollars.format(point.trade_pnl)}`;
+                link.addEventListener("click", event => {
+                    event.preventDefault();
+                    chooser.close();
+                    showTrade(point);
+                });
+                item.append(link);
+                list.append(item);
+            }
+            chooser.showModal();
+        }
+
+        navigation.querySelector("button").addEventListener("click", () => {
+            chooseTrade(sessions.flatMap(session => session.points.filter(point => !point.baseline)));
+        });
+        navigation.hidden = false;
 
         new Chart(canvas, {
             type: "line",
             data: {
                 datasets: sessions.map(({ date, points }) => ({
                     label: date,
-                    data: points.map(([x, pnl]) => ({ x, y: Number(pnl), pnl })),
+                    data: points.map(point => ({ ...point, y: Number(point.pnl) })),
                     borderWidth: 2
                 }))
             },
             options: {
+                interaction: { mode: "point", intersect: true },
+                onClick(event, hits, chart) {
+                    const points = hits.map(hit => chart.data.datasets[hit.datasetIndex].data[hit.index])
+                        .filter(point => !point.baseline);
+                    if (points.length === 1) {
+                        showTrade(points[0]);
+                    } else if (points.length > 1) {
+                        canvas.focus({ preventScroll: true });
+                        chooseTrade(points);
+                    }
+                },
+                onHover(event, hits, chart) {
+                    canvas.style.cursor = hits.some(hit => !chart.data.datasets[hit.datasetIndex].data[hit.index].baseline)
+                        ? "pointer" : "default";
+                },
                 scales: {
                     x: {
                         type: "time",
                         ticks: {
-                            source: "data",
+                            source: "auto",
+                            maxTicksLimit: 5,
                             callback: value => [day.format(value), time.format(value)],
                             maxRotation: 0
                         },
@@ -96,13 +161,19 @@
                         mode: "nearest",
                         intersect: false,
                         callbacks: {
-                            title: items => timestamp.format(items[0].parsed.x),
-                            label: item => dollars.format(item.raw.pnl)
+                            title: () => "",
+                            label: ({ raw }) => raw.baseline ? "Session start · $0.00" : [
+                                closedAt(raw),
+                                raw.symbol || "Symbol unavailable",
+                                `Contract ID ${raw.conid}`,
+                                `Trade P&L ${dollars.format(raw.trade_pnl)}`,
+                                `Session P&L ${dollars.format(raw.pnl)}`
+                            ]
                         }
                     }
                 },
                 elements: {
-                    point: { radius: 2 }
+                    point: { radius: 3, hitRadius: 8 }
                 },
                 responsive: true,
                 maintainAspectRatio: false
@@ -113,7 +184,7 @@
 
   <script>
     document.addEventListener("DOMContentLoaded", () => {
-        const { labels: ranges, counts } = <%= raw @return_histogram.to_json %>;
+        const { labels: ranges, counts } = <%= raw json_escape(@return_histogram.to_json) %>;
 
         // generate letters A, B, … up to the number of ranges
         const letters = ranges.map((_, i) => String.fromCharCode(65 + i));
@@ -161,45 +232,46 @@
     });
   </script>
 
-  <h2>Transactions</h2>
-  <div class="table-container">
-    <table class="table">
-      <thead>
-        <tr>
-          <% if @trades.any? %>
-          <% @trades.first.attributes.keys.each do |col| %>
-          <th><%= col.titleize %></th>
+  <h2 id="transactions">Transactions</h2>
+  <% if @trades.any? %>
+    <% labels = transaction_column_labels(@trades.first) %>
+    <div class="table-container" tabindex="0" role="region" aria-labelledby="transactions">
+      <table class="table" aria-labelledby="transactions">
+        <thead>
+          <tr>
+            <% labels.each_value do |label| %>
+              <th scope="col"><%= label %></th>
+            <% end %>
+          </tr>
+        </thead>
+        <tbody>
+          <% @trades.each do |trade| %>
+            <tr id="transaction-<%= trade.id %>" tabindex="-1">
+              <% labels.each_key do |column| %>
+                <td><%= transaction_value(column, trade) %></td>
+              <% end %>
+            </tr>
           <% end %>
-          <% else %>
-          <th>No transactions available</th>
-          <% end %>
-        </tr>
-      </thead>
-      <tbody>
-        <% @trades.each do |trade| %>
-        <tr id="transaction-<%= trade.id %>">
-          <% trade.attributes.values.each do |val| %>
-          <td><%= val %></td>
-          <% end %>
-        </tr>
-        <% end %>
-      </tbody>
-    </table>
-  </div>
+        </tbody>
+      </table>
+    </div>
+  <% else %>
+    <p>No transactions available</p>
+  <% end %>
 
-  <h2>Completed Trades</h2>
-  <div class="table-container">
-    <table class="table">
+  <h2 id="completed-trades">Completed Trades</h2>
+  <div class="table-container" tabindex="0" role="region" aria-labelledby="completed-trades">
+    <table class="table" aria-labelledby="completed-trades">
       <thead>
         <tr>
           <% @completed_columns.each do |col| %>
-          <th><%= @completed_column_labels[col].html_safe %></th>
+          <th scope="col"><%= @completed_column_labels[col] %></th>
           <% end %>
         </tr>
       </thead>
       <tbody>
         <% @completed.each do |c| %>
-        <tr>
+        <tr id="completed-<%= c[:open_id] %>-<%= c[:close_id] %>" tabindex="-1">
           <% @completed_columns.each do |col| %>
           <td><%= completed_trade_value(col, c[col]) %></td>
           <% end %>

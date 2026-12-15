@@ -5,7 +5,7 @@ module Dashboard
 
     class << self
       def call(executions)
-        opens = {}
+        opens = []
         matches = []
         issues = []
 
@@ -15,11 +15,11 @@ module Dashboard
         ordered.each do |execution, action|
           case action
           when :open
-            (opens[contract_key(execution)] ||= []) << execution
+            opens << execution
           when :close
-            entry = opens[contract_key(execution)]&.shift
-            if entry
-              matches << match(entry, execution)
+            index = opens.find_index { |entry| entry.conid == execution.conid && entry.qty == execution.qty }
+            if index
+              matches << match(opens.delete_at(index), execution)
             else
               issues << { execution_id: execution.id, reason: :unmatched_close }
             end
@@ -49,6 +49,8 @@ module Dashboard
       end
 
       def classify(execution)
+        return :invalid_conid unless execution.conid.is_a?(Integer) && execution.conid.positive?
+
         side = execution.side.to_s.strip.downcase
         effect = execution.effect.to_s.strip.downcase
         return :invalid_side unless %w[buy sell].include?(side)
@@ -64,14 +66,10 @@ module Dashboard
         end
       end
 
-      def contract_key(execution)
-        right = execution.symbol.include?("Call") ? "CALL" : "PUT"
-        [ execution.symbol, execution.strike, execution.expiry.to_s, execution.qty, right ].join("|")
-      end
-
       def match(entry, exit_trade)
         {
           open_id: entry.id, close_id: exit_trade.id,
+          conid: exit_trade.conid, option_right: (exit_trade.option_right if exit_trade.respond_to?(:option_right)),
           symbol: exit_trade.symbol, strike: exit_trade.strike, expiry: exit_trade.expiry, qty: entry.qty,
           open_dtg: entry.dtg, close_dtg: exit_trade.dtg,
           open_price: entry.price&.*(CONTRACT_MULTIPLIER),

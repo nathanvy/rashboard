@@ -1,13 +1,16 @@
 class Trade < ApplicationRecord
   self.primary_key = "id"
   self.record_timestamps = false
+  # Legacy expiry timestamps represent calendar dates, even at midnight UTC.
+  self.skip_time_zone_conversion_for_attributes = [ :expiry ]
 
   class IncompatibleSchema < StandardError; end
 
   REQUIRED_COLUMNS = {
-    %i[integer] => %w[id qty],
+    %i[integer] => %w[id qty conid],
     %i[text string] => %w[symbol side effect],
-    %i[timestamptz datetime] => %w[dtg expiry],
+    %i[timestamptz datetime] => %w[dtg],
+    %i[date timestamptz datetime] => %w[expiry],
     %i[decimal] => %w[strike price delta theta gamma vega spot iv]
   }.freeze
 

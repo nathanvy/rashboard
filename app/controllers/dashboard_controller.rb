@@ -9,8 +9,8 @@ class DashboardController < ApplicationController
       match.merge(Dashboard::PnlAttribution.call(match))
     end
 
-    @completed = completed.sort_by { |trade| trade[:strike] }
-    @equity_series = Dashboard::IntradayCurve.call(@completed, zone: Time.zone)
+    @equity_series = Dashboard::IntradayCurve.call(completed, zone: Time.zone)
+    @completed = completed.sort_by { |trade| trade[:strike] || BigDecimal("Infinity") }
     buckets = Dashboard::ReturnHistogram.call(@completed)
     @return_histogram = helpers.format_return_histogram(buckets)
 

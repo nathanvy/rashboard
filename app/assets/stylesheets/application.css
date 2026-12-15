@@ -57,15 +57,70 @@ h1 {
     margin-right: 0.25rem;
 }
 
-.table tbody tr:target {
+.table tbody tr:target,
+.table tbody tr:focus {
     background: #ffedb8;
 }
 
-.equity-curve img {
-    display: block;
-    max-width: 100%;
-    height: auto;
-    margin: 0 auto 30px;
+.dashboard :focus-visible,
+.table tbody tr:focus {
+    outline: 3px solid #165588;
+    outline-offset: -3px;
+}
+
+.chart-navigation {
+    line-height: 1.5;
+}
+
+.dashboard button,
+.table a,
+#trade-chooser a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding-inline: 0.5rem;
+    color: #124f81;
+    font: inherit;
+    cursor: pointer;
+}
+
+.dashboard button {
+    background: #f0f7fc;
+    border: 1px solid #89abc3;
+    border-radius: 0.3rem;
+}
+
+#trade-chooser {
+    width: min(34rem, 85vw);
+    box-sizing: border-box;
+    max-height: 80vh;
+    border: 1px solid #89abc3;
+    border-radius: 0.5rem;
+    color: inherit;
+}
+
+#trade-chooser::backdrop {
+    background: rgb(0 0 0 / 35%);
+}
+
+#trade-chooser h2 {
+    margin: 0;
+    font-size: 1.2rem;
+}
+
+#trade-chooser ul {
+    padding: 0;
+    list-style: none;
+    overflow-y: auto;
+    max-height: 45vh;
+}
+
+#trade-chooser a {
+    display: flex;
+    border-top: 1px solid #ddd;
+    padding-block: 0.5rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
 }
 
 .equity-empty {
@@ -77,17 +132,36 @@ h1 {
 }
 
 .table-container {
-    overflow-x: auto;
-    /* allow horizontal scroll when needed */
-    -webkit-overflow-scrolling: touch;
-    /* smooth scrolling on iOS */
+    overflow: auto;
+    max-height: 65vh;
+    scroll-padding-top: 4rem;
 }
 
 .table {
-    min-width: 600px;
-    /* natural width of the table */
-    width: 100%;
+    width: max-content;
+    min-width: 100%;
     border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+}
+
+.table th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+}
+
+.table td {
+    max-width: min(22rem, 75vw);
+    overflow-wrap: anywhere;
+}
+
+.table td:has(a) {
+    padding: 0;
+}
+
+.table a {
+    font-weight: bold;
+    white-space: nowrap;
 }
 
 table th,
@@ -118,7 +192,7 @@ table th {
 
 .chart-item {
   flex: 1 1 400px;      /* grow, shrink, base width */
-  min-width: 300px;     /* prevent them from getting too narrow */
+  min-width: 0;
   position: relative;   /* for Chart.js responsive sizing */
   height: 300px;        /* or whatever height you prefer */
 }
@@ -143,4 +217,20 @@ table th {
   /* override the fixed height so the table can size itself */
   height: auto;
   overflow: visible;
+}
+
+@media (max-width: 600px) {
+    .dashboard {
+        margin: 0;
+        padding: 0.75rem;
+    }
+
+    .chart-navigation button {
+        display: flex;
+        margin-top: 0.5rem;
+    }
+
+    .table {
+        font-size: 0.875rem;
+    }
 }
