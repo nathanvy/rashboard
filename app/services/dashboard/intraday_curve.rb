@@ -18,7 +18,7 @@ module Dashboard
           cumulative += realized
           points << {
             x: epoch_ms(closed), close_time: closed.iso8601(6), baseline: false,
-            symbol: trade[:symbol], conid: trade.fetch(:conid).to_s,
+            symbol: trade[:symbol], position_id: trade.fetch(:position_id).to_s,
             open_id: trade.fetch(:open_id).to_s, close_id: trade.fetch(:close_id).to_s,
             trade_pnl: realized, pnl: cumulative
           }

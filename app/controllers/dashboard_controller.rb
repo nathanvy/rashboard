@@ -1,7 +1,7 @@
 class DashboardController < ApplicationController
   def index
     Trade.verify_schema!
-    result = Dashboard::TradeMatcher.call(Trade.all.to_a)
+    result = Dashboard::TradeMatcher.call(Trade.all.to_a, zone: Time.zone)
     @trades = result[:executions]
     @matching_issues = result[:issues]
 

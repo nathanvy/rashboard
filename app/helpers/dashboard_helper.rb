@@ -1,17 +1,20 @@
 module DashboardHelper
   MATCHING_ISSUES = {
-    invalid_conid: "Missing or invalid contract ID. Expected a positive conid.",
+    invalid_posid: "Missing or invalid position ID. Expected a nonnegative integer.",
+    missing_time: "Missing execution time. The Eastern trading date is unknown.",
     invalid_side: "Missing or unrecognized side. Expected Buy or Sell.",
     invalid_effect: "Missing or unrecognized effect. Expected Open, To Open, ToOpen, Close, To Close or ToClose.",
     invalid_quantity: "Quantity must be a positive contract count.",
     short_entry: "Sell to open is unsupported for a long-only strategy.",
     short_close: "Buy to close is unsupported for a long-only strategy.",
-    unmatched_close: "No open buy matches this contract and quantity."
+    unmatched_close: "No entry for this position ID on the same Eastern trading date.",
+    invalid_position: "Expected one buy to open followed by one sell to close for the same contract and quantity on this Eastern trading date."
   }.freeze
 
   TRANSACTION_COLUMN_LABELS = {
     id: "Execution",
     dtg: "Executed (ET)",
+    posid: "Position ID",
     symbol: "Symbol",
     conid: "Contract ID",
     side: "Side",
@@ -24,7 +27,6 @@ module DashboardHelper
     trigger_event: "Trigger",
     from_state: "From state",
     to_state: "To state",
-    position_id: "Position ID",
     order_id: "Order ID",
     ref: "Reference",
     spot: "Spot",
@@ -42,7 +44,7 @@ module DashboardHelper
     close_id: "Exit",
     dPnL: "Realized P&L ($)",
     symbol: "Symbol",
-    conid: "Contract ID",
+    position_id: "Position ID",
     close_dtg: "Closed (ET)",
     option_right: "Right",
     strike: "Strike",

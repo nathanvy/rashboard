@@ -95,7 +95,7 @@
                 const item = document.createElement("li");
                 const link = document.createElement("a");
                 link.href = "#" + rowId(point);
-                link.textContent = `${point.symbol} (conid ${point.conid}) · ${closedAt(point)} · ` +
+                link.textContent = `${point.symbol} (position ${point.position_id}) · ${closedAt(point)} · ` +
                     `Entry #${point.open_id} → Exit #${point.close_id} · ${dollars.format(point.trade_pnl)}`;
                 link.addEventListener("click", event => {
                     event.preventDefault();
@@ -165,7 +165,7 @@
                             label: ({ raw }) => raw.baseline ? "Session start · $0.00" : [
                                 closedAt(raw),
                                 raw.symbol || "Symbol unavailable",
-                                `Contract ID ${raw.conid}`,
+                                `Position ID ${raw.position_id}`,
                                 `Trade P&L ${dollars.format(raw.trade_pnl)}`,
                                 `Session P&L ${dollars.format(raw.pnl)}`
                             ]

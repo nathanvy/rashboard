@@ -4,31 +4,34 @@ module Dashboard
     IV_TO_PERCENTAGE_POINTS = 100
 
     class << self
-      def call(executions)
-        opens = []
-        matches = []
-        issues = []
-
+      def call(executions, zone: Time.zone)
         ordered = executions.map { |execution| [ execution, classify(execution) ] }
         ordered.sort_by! { |execution, action| execution_order(execution, action) }
+        positions = ordered.group_by do |execution, _|
+          [ execution.dtg&.in_time_zone(zone)&.to_date, execution.posid ]
+        end
 
-        ordered.each do |execution, action|
-          case action
-          when :open
-            opens << execution
-          when :close
-            index = opens.find_index { |entry| entry.conid == execution.conid && entry.qty == execution.qty }
-            if index
-              matches << match(opens.delete_at(index), execution)
-            else
-              issues << { execution_id: execution.id, reason: :unmatched_close }
-            end
+        # Check the entire position before realizing P&L. A restart can reuse an ID.
+        by_close = {}
+        issues = []
+        positions.each_value do |legs|
+          case legs
+          in [ [ _, :open ] ]
+            next
+          in [ [ entry, :open ], [ exit_trade, :close ] ] if consistent?(entry, exit_trade)
+            by_close[exit_trade.id] = match(entry, exit_trade)
+          in [ [ exit_trade, :close ] ]
+            issues << { execution_id: exit_trade.id, reason: :unmatched_close }
           else
-            issues << { execution_id: execution.id, reason: action }
+            legs.each do |execution, action|
+              reason = %i[open close].include?(action) ? :invalid_position : action
+              issues << { execution_id: execution.id, reason: reason }
+            end
           end
         end
 
-        { executions: ordered.map(&:first), matches: matches, issues: issues }
+        trades = ordered.map(&:first)
+        { executions: trades, matches: trades.filter_map { |trade| by_close[trade.id] }, issues: issues }
       end
 
       private
@@ -36,20 +39,21 @@ module Dashboard
       def execution_order(execution, action)
         time = execution.dtg
         # Keep undated rows last, as in PostgreSQL's ascending timestamp order.
-        [ time.nil? ? 1 : 0, time, reference_order(execution.ref, action), execution.id ]
+        [ time.nil? ? 1 : 0, time, action == :open ? 0 : 1, reference_order(execution.ref), execution.id ]
       end
 
-      def reference_order(value, action)
+      def reference_order(value)
         reference = value.to_s.strip
         return [ 1 ] if reference.empty?
 
         # MOCK-2 precedes MOCK-10. Both legs can share a reference and timestamp.
         prefix, number = reference.partition(/\d+\z/)
-        [ 0, prefix, number.to_i, reference, action == :open ? 0 : 1 ]
+        [ 0, prefix, number.to_i, reference ]
       end
 
       def classify(execution)
-        return :invalid_conid unless execution.conid.is_a?(Integer) && execution.conid.positive?
+        return :invalid_posid unless execution.posid.is_a?(Integer) && execution.posid >= 0
+        return :missing_time unless execution.dtg
 
         side = execution.side.to_s.strip.downcase
         effect = execution.effect.to_s.strip.downcase
@@ -66,10 +70,15 @@ module Dashboard
         end
       end
 
+      def consistent?(entry, exit_trade)
+        entry.qty == exit_trade.qty && entry.symbol == exit_trade.symbol &&
+          entry.strike == exit_trade.strike && entry.expiry&.to_date == exit_trade.expiry&.to_date
+      end
+
       def match(entry, exit_trade)
         {
           open_id: entry.id, close_id: exit_trade.id,
-          conid: exit_trade.conid, option_right: (exit_trade.option_right if exit_trade.respond_to?(:option_right)),
+          position_id: entry.posid, option_right: (exit_trade.option_right if exit_trade.respond_to?(:option_right)),
           symbol: exit_trade.symbol, strike: exit_trade.strike, expiry: exit_trade.expiry, qty: entry.qty,
           open_dtg: entry.dtg, close_dtg: exit_trade.dtg,
           open_price: entry.price&.*(CONTRACT_MULTIPLIER),

@@ -7,7 +7,7 @@ class Trade < ApplicationRecord
   class IncompatibleSchema < StandardError; end
 
   REQUIRED_COLUMNS = {
-    %i[integer] => %w[id qty conid],
+    %i[integer] => %w[id qty posid],
     %i[text string] => %w[symbol side effect],
     %i[timestamptz datetime] => %w[dtg],
     %i[date timestamptz datetime] => %w[expiry],
