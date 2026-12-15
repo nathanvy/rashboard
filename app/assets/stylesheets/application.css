@@ -90,14 +90,9 @@ h1 {
     outline-offset: -3px;
 }
 
-.chart-navigation {
-    line-height: 1.5;
-}
-
 .dashboard button,
 .trading-date a,
-.table a,
-#trade-chooser a {
+.table a {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
@@ -111,39 +106,6 @@ h1 {
     background: #f0f7fc;
     border: 1px solid #89abc3;
     border-radius: 0.3rem;
-}
-
-#trade-chooser {
-    width: min(34rem, 85vw);
-    box-sizing: border-box;
-    max-height: 80vh;
-    border: 1px solid #89abc3;
-    border-radius: 0.5rem;
-    color: inherit;
-}
-
-#trade-chooser::backdrop {
-    background: rgb(0 0 0 / 35%);
-}
-
-#trade-chooser h2 {
-    margin: 0;
-    font-size: 1.2rem;
-}
-
-#trade-chooser ul {
-    padding: 0;
-    list-style: none;
-    overflow-y: auto;
-    max-height: 45vh;
-}
-
-#trade-chooser a {
-    display: flex;
-    border-top: 1px solid #ddd;
-    padding-block: 0.5rem;
-    line-height: 1.5;
-    overflow-wrap: anywhere;
 }
 
 .equity-empty {
@@ -246,11 +208,6 @@ table th {
     .dashboard {
         margin: 0;
         padding: 0.75rem;
-    }
-
-    .chart-navigation button {
-        display: flex;
-        margin-top: 0.5rem;
     }
 
     .table {

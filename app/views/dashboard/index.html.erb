@@ -23,18 +23,6 @@
     </details>
   <% end %>
 
-  <% if @equity_series.any? %>
-    <p class="chart-navigation" hidden>
-      Select a close on the chart to see its completed trade.
-      <button type="button" aria-haspopup="dialog">Browse chart points</button>
-    </p>
-    <dialog id="trade-chooser" aria-labelledby="trade-chooser-title">
-      <h2 id="trade-chooser-title">Choose a completed trade</h2>
-      <ul></ul>
-      <form method="dialog"><button>Close</button></form>
-    </dialog>
-  <% end %>
-
   <div class="charts-container">
     <div class="equity-curve chart-item">
       <% if @equity_series.empty? %>
@@ -42,7 +30,7 @@
           <%= @completed.empty? ? "No completed trades" : "No realized P&L available to plot" %> on <%= @trading_date %>
         </p>
       <% else %>
-        <canvas id="equityChart" role="img" aria-label="Intraday realized P&L for <%= @trading_date %> (ET)" tabindex="-1"></canvas>
+        <canvas id="equityChart" role="img" aria-label="Intraday realized P&L for <%= @trading_date %> (ET)"></canvas>
       <% end %>
     </div>
 
@@ -84,43 +72,13 @@
         const time = new Intl.DateTimeFormat("en-US", { timeZone, timeStyle: "short" });
         const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", signDisplay: "negative" });
 
-        const chooser = document.getElementById("trade-chooser");
-        const navigation = document.querySelector(".chart-navigation");
-        const rowId = point => `completed-${point.open_id}-${point.close_id}`;
         // The server sends Eastern ISO timestamps. Keep all six fractional digits.
         const closedAt = point => point.close_time.replace("T", " ").replace(/[+-]\d\d:\d\d$/, " ET");
 
-        function showTrade(point) {
-            const row = document.getElementById(rowId(point));
-            location.hash = row.id;
-            row.focus({ preventScroll: true });
-            row.scrollIntoView({ block: "center", inline: "start" });
+        function tradeAt(hits, chart) {
+            return hits.map(({ datasetIndex, index }) => chart.data.datasets[datasetIndex].data[index])
+                .find(point => !point.baseline);
         }
-
-        function chooseTrade(points) {
-            const list = chooser.querySelector("ul");
-            list.replaceChildren();
-            for (const point of points) {
-                const item = document.createElement("li");
-                const link = document.createElement("a");
-                link.href = "#" + rowId(point);
-                link.textContent = `${point.symbol} (position ${point.position_id}) · ${closedAt(point)} · ` +
-                    `Entry #${point.open_id} → Exit #${point.close_id} · ${dollars.format(point.trade_pnl)}`;
-                link.addEventListener("click", event => {
-                    event.preventDefault();
-                    chooser.close();
-                    showTrade(point);
-                });
-                item.append(link);
-                list.append(item);
-            }
-            chooser.showModal();
-        }
-
-        navigation.querySelector("button").addEventListener("click", () => {
-            chooseTrade(sessions.flatMap(session => session.points.filter(point => !point.baseline)));
-        });
-        navigation.hidden = false;
 
         new Chart(canvas, {
             type: "line",
@@ -132,20 +90,18 @@
                 }))
             },
             options: {
-                interaction: { mode: "point", intersect: true },
+                interaction: { mode: "nearest", intersect: true },
                 onClick(event, hits, chart) {
-                    const points = hits.map(hit => chart.data.datasets[hit.datasetIndex].data[hit.index])
-                        .filter(point => !point.baseline);
-                    if (points.length === 1) {
-                        showTrade(points[0]);
-                    } else if (points.length > 1) {
-                        canvas.focus({ preventScroll: true });
-                        chooseTrade(points);
-                    }
+                    const point = tradeAt(hits, chart);
+                    if (!point) return;
+
+                    const row = document.getElementById(`completed-${point.open_id}-${point.close_id}`);
+                    location.hash = row.id;
+                    row.focus({ preventScroll: true });
+                    row.scrollIntoView({ block: "center", inline: "start" });
                 },
                 onHover(event, hits, chart) {
-                    canvas.style.cursor = hits.some(hit => !chart.data.datasets[hit.datasetIndex].data[hit.index].baseline)
-                        ? "pointer" : "default";
+                    canvas.style.cursor = tradeAt(hits, chart) ? "pointer" : "default";
                 },
                 scales: {
                     x: {
