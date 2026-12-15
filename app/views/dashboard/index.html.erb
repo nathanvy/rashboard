@@ -1,6 +1,14 @@
 <div class="dashboard">
   <h1>Zalgo Performance</h1>
 
+  <%= form_with url: request.path, method: :get, class: "trading-date" do |form| %>
+    <%= form.label :date, "Trading date (ET)" %>
+    <%= form.date_field :date, value: @trading_date, required: true, max: "9999-12-31",
+                        autocomplete: "off", onchange: "if (this.value) this.form.requestSubmit()" %>
+    <noscript><%= form.button "Show day" %></noscript>
+    <%= link_to "Today", request.path unless @trading_date.today? %>
+  <% end %>
+
   <% if @matching_issues.any? %>
     <details class="matching-warning" open>
       <summary>Incomplete results · <%= pluralize(@matching_issues.size, "transaction") %> excluded from realized P&amp;L</summary>
@@ -30,9 +38,11 @@
   <div class="charts-container">
     <div class="equity-curve chart-item">
       <% if @equity_series.empty? %>
-        <p class="equity-empty"><%= @completed.empty? ? "No completed trades" : "No realized P&L available to plot" %></p>
+        <p class="equity-empty">
+          <%= @completed.empty? ? "No completed trades" : "No realized P&L available to plot" %> on <%= @trading_date %>
+        </p>
       <% else %>
-        <canvas id="equityChart" role="img" aria-label="Intraday realized P&L by Eastern date" tabindex="-1"></canvas>
+        <canvas id="equityChart" role="img" aria-label="Intraday realized P&L for <%= @trading_date %> (ET)" tabindex="-1"></canvas>
       <% end %>
     </div>
 
@@ -71,7 +81,6 @@
 
         const sessions = <%= raw json_escape(@equity_series.to_json) %>;
         const timeZone = <%= raw json_escape(Time.zone.tzinfo.identifier.to_json) %>;
-        const day = new Intl.DateTimeFormat("en-US", { timeZone, month: "short", day: "numeric" });
         const time = new Intl.DateTimeFormat("en-US", { timeZone, timeStyle: "short" });
         const dollars = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", signDisplay: "negative" });
 
@@ -144,18 +153,18 @@
                         ticks: {
                             source: "auto",
                             maxTicksLimit: 5,
-                            callback: value => [day.format(value), time.format(value)],
+                            callback: value => time.format(value),
                             maxRotation: 0
                         },
                         title: { display: true, text: "Eastern time (ET)" }
                     },
                     y: {
                         beginAtZero: true,
-                        title: { display: true, text: "Cum. P&L ($)" }
+                        title: { display: true, text: "Cumulative realized P&L ($)" }
                     }
                 },
                 plugins: {
-                    title: { display: true, text: "Intraday realized P&L" },
+                    title: { display: true, text: "Intraday Equity Run" },
                     legend: { display: false },
                     tooltip: {
                         mode: "nearest",

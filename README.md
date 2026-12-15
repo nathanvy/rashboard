@@ -16,7 +16,6 @@ This is a Rails-based dashboard to display certain performance stats from my aut
 2. Short positions are unsupported (i.e. "owing shares"/negative quantities), as ZALGO only trades long puts & calls.
 3. Open positions contribute no realized P&L. The dashboard flags missing position IDs, missing sides, unmatched closes and inconsistent positions by execution ID. Repair incomplete records at the source. Rashboard never guesses which entry to close.
 4. Commissions and exchange fees are excluded so that the codebase is not tightly coupled to a particular broker's fee schedule.
-5. The entire execution history is loaded and processed in memory on each request.  The current iteration of ZALGO only trades 20-30 twimes a day so it is unlikely to ever become a performance bottleneck, thus I have not engaged in premature optimization.
 
 ## A word on P&L
 The realized gain/loss calculation comes directly from logged execution prices, whereas the attribution is an approximation of why that gain/loss occurred.  For a matched long trade, realized P&L is the change in premium per share multiplied by 100 shares per contract and the number of contracts. The opening Greeks estimate how much of that gain or loss each factor explains. The residual is realized P&L less the four explicit Greek contributions, and this column represents the sum contribution of rho and the higher-order Greeks not computed. Missing inputs make the affected contributions and residual **Unavailable**.  Rashboard uses Ruby `BigDecimal` values throughout, so as to avoid precision loss due to floating-point shenanigans.
@@ -36,3 +35,5 @@ Rashboard reads an existing PostgreSQL database.  This particular aspect is not 
 
 The importer maps CSV `position_id` to `trades.posid` on both legs. PostgreSQL generates a separate `id` for each execution. Backfill missing position IDs and sides before relying on historical dashboard totals. For simultaneous closes, the matcher orders by the optional `"Ref"` or `ref` and then the execution ID.
 
+### Build
+Simply clone the repo and `docker compose up --build -d`.
