@@ -4,5 +4,6 @@ services:
     container_name: rashboard
     network_mode: host
     environment:
+      PORT: "3003"
       DATABASE_URL: ${DATABASE_URL:?Supply the read-only PostgreSQL URL}
       RAILS_MASTER_KEY: ${RAILS_MASTER_KEY:?Supply the production Rails key}
