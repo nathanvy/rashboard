@@ -3,6 +3,8 @@ I'm 98% certain this name probably already exists, if not in the Rails ecosystem
 
 This is a Rails-based dashboard to display certain performance stats from my autonomous algorithmic trading application which is called ZALGO.  ZALGO implements an intra-day trend-following strategy on broad sector ETFs and market indices, using vanilla put & call options to benefit from these instruments' inherent convexity.
 
+![Rashboard dashboard showing intraday realized P&L, returns by class, and transactions](docs/images/rashboard-dashboard.png)
+
 ## Design Goals
 1. Read-only architecture: Trade execution are separate functions, and as such Rashboard is intended to function as a standalone application rather than be integrated into an existing trading application.
 2. Deterministic trade matching. Previous iterations used a FIFO-based match algorithm, but subsequent versions of ZALGO now maintain an internal trade/position ID to make trade matching simpler.
